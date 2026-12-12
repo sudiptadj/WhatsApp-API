@@ -1,0 +1,23 @@
+name: meadowkart-crm
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: meadowkart-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-meadowkart}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-meadowkart_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-meadowkart_crm}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - meadowkart_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-meadowkart} -d ${POSTGRES_DB:-meadowkart_crm}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  meadowkart_pgdata:

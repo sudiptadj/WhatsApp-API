@@ -1,0 +1,15 @@
+=== DATABASE FOLDER (PostgreSQL) ===
+
+Ei folder-er bhetore ache:
+- schema.prisma       : Shob table design (Prisma format)
+- schema.sql          : Direct SQL file (Neon / Supabase / pgAdmin-e paste kore table banano jay)
+- seed.ts             : Prothom Admin account (admin / admin123) bananor script
+- docker-compose.yml  : PC-te Docker diye database chalu korar file
+- .env.example        : Sample PostgreSQL URL config
+
+Ki korbe:
+1. Local Docker use korle: "docker compose up -d" chalao.
+2. Online DB (Neon/Supabase/Railway) use korle: okhan theke DATABASE_URL copy koro,
+   ar chaile "schema.sql" SQL editor-e run koro (othoba backend theke "npm run db:push" chalao).
+
+Full Bangla guide dekho baire-er file: ../HOW_TO_SETUP_AND_HOST_BANGLA.txt

@@ -1,0 +1,15 @@
+=== FRONTEND FOLDER (Next.js Dashboard & Inbox UI) ===
+
+Step by Step Command:
+1. ".env.example" file copy kore ".env.local" naam-e save koro.
+   - PC-te backend port 4000-e cholle default thik ache.
+   - Live server-e backend URL (API_INTERNAL_URL ar NEXT_PUBLIC_SOCKET_URL) boshao.
+2. Terminal-e chalao:
+     npm install
+3. Start korar jonno:
+   - PC-te test korle : npm run dev
+   - Live server-e    : npm run build
+                        npm run start
+
+Browser-e open koro: http://localhost:3000 (Admin: admin / admin123)
+Full Bangla guide dekho baire-er file: ../HOW_TO_SETUP_AND_HOST_BANGLA.txt

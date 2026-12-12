@@ -1,0 +1,16 @@
+=== BACKEND FOLDER (NestJS API + Socket.IO + Meta WhatsApp) ===
+
+Step by Step Command:
+1. ".env.example" file copy kore ".env" naam-e save koro ar DATABASE_URL + WEB_ORIGIN boshao.
+2. Terminal-e chalao:
+     npm install
+     npm run db:generate
+     npm run db:push
+     npm run db:seed
+3. Start korar jonno:
+   - PC-te test korle : npm run dev
+   - Live server-e    : npm run build
+                        npm run start
+
+Default Backend Port: 4000 (Online cloud-e auto PORT nebe)
+Full Bangla guide dekho baire-er file: ../HOW_TO_SETUP_AND_HOST_BANGLA.txt

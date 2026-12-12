@@ -1,0 +1,199 @@
+====================================================================
+MEADOWKART WHATSAPP CRM - STEP BY STEP SETUP & HOSTING GUIDE (BANGLA)
+====================================================================
+
+Hello! Ei guide-ta khub shohoj Bangla + English-e lekha hoyeche, jeno
+je kono notun developer-o kono tension chara puro project-ta:
+  1) Nijeder computer-e (Localhost) run korte pare
+  2) Online-e Live Host korte pare (Vercel / Render / Railway / VPS)
+
+--------------------------------------------------------------------
+EI FOLDER-ER VETORE 3-TE ALADA FOLDER ACHE:
+--------------------------------------------------------------------
+1) database/   --> PostgreSQL Database-er shob table structure & demo setup
+2) backend/    --> API Server (NestJS + WhatsApp Cloud API + Socket.IO)
+3) frontend/   --> Website UI (Next.js Dashboard, Inbox, Broadcasts etc.)
+
+IMPORTANT RULE (Mone rakhbe):
+Shob somoy ei order-e chalu korte hoy:
+  STEP 1: database  --->  STEP 2: backend  --->  STEP 3: frontend
+
+====================================================================
+PROTHOME COMPUTER-E KI SOFTWARE INSTALL THAKTE HOBE?
+====================================================================
+1. Node.js (Version 20 ba tar opore):
+   Download link: https://nodejs.org (LTS version download kore Next->Next install koro)
+   Check korar command (Terminal/CMD-te likho):
+     node -v
+     npm -v
+
+2. PostgreSQL Database (2-to upay-er jekono ekta):
+   - Upay A (Shobcheye Shohoj Online Hosting-er jonno):
+     Neon.tech ba Supabase.com ba Railway.app-e free account khule
+     ekta PostgreSQL database create koro, ar tar connection URL copy koro.
+   - Upay B (Nijer PC-te Docker thakle):
+     Docker Desktop open kore "database" folder-e command chalu koro.
+   - Upay C (Nijer PC-te PostgreSQL / pgAdmin install thakle):
+     Ekta khali database banao (naam dao: meadowkart_crm).
+
+====================================================================
+STEP 1: DATABASE SETUP ("database" folder)
+====================================================================
+Option 1 (Docker diye PC-te chalale):
+  Terminal-e "database" folder-er bhetore jao:
+    cd database
+    docker compose up -d
+
+Option 2 (Online Database - Neon / Supabase / pgAdmin / cPanel):
+  1) Tomar database panel-e "SQL Editor" open koro.
+  2) "database/schema.sql" file-ta Notepad-e khulo, shob code Copy kore
+     SQL Editor-e Paste kore RUN koro (shob table toiri hoye jabe).
+  ATHOBA jodi tumi Backend theke "npm run db:push" chalao, taholeo
+  auto shob table create hoye jabe! (Niche Step 2-te ache).
+
+Database connect korar URL-ta dekhte erokom hobe:
+  postgresql://USERNAME:PASSWORD@HOST:5432/DATABASE_NAME?schema=public
+
+Ei URL-ta kothao ekta Notepad-e save kore rakho. Step 2-te lagbe.
+
+====================================================================
+STEP 2: BACKEND SETUP ("backend" folder)
+====================================================================
+Terminal / PowerShell open kore "backend" folder-e jao:
+  cd backend
+
+1. Notun Settings File Banao (.env):
+   - "backend" folder-e ".env.example" name ekta file ache.
+   - Oi file-ta COPY kore same folder-e paste koro ar naam dao: .env
+   - Ebar ".env" file-ta Notepad / VS Code-e khulo ar ei 4-te jinis change koro:
+
+     (a) DATABASE_URL="..."
+         --> Ekhane Step 1-er tomar PostgreSQL Database URL-ta bosiye dao.
+
+     (b) WEB_ORIGIN=http://localhost:3000
+         SITE_URL=http://localhost:3000
+         --> PC-te run korle http://localhost:3000 thakbe.
+         --> Online-e host korle tomar live website URL debe (shesh-e "/" debe na),
+             jemon: https://crm.tomardomain.com
+
+     (c) JWT_ACCESS_SECRET=...
+         JWT_REFRESH_SECRET=...
+         --> Live host korar somoy ekhane jekono boro random text/password likhe dao
+             (kompokkhe 32 character-er).
+
+     (d) ENCRYPTION_KEY=...
+         --> Terminal-e ei command chalale ekta 64-character secret code pabe:
+             node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+             Oi code-ta copy kore ENCRYPTION_KEY= er por bosiye dao.
+
+2. Package Install & Database Ready Koro (Ei command-gulo ekta ekta kore chalao):
+     npm install
+     npm run db:generate
+     npm run db:push
+     npm run db:seed
+
+   (Note: "npm run db:seed" chalale prothom Admin account create hobe:
+      Username : admin
+      Password : admin123
+    Login korar por oboshshoi password change kore nebe!)
+
+3. Backend Build & Start Koro:
+   - PC-te test / development korar jonno:
+       npm run dev
+   - Online server / Production-e chalu korar jonno:
+       npm run build
+       npm run start
+
+   Sothik bhabe chalu hole screen-e dekhabe:
+     "MeadowKart NestJS API running on http://localhost:4000"
+
+====================================================================
+STEP 3: FRONTEND SETUP ("frontend" folder)
+====================================================================
+Notun ekta Terminal / PowerShell khule "frontend" folder-e jao:
+  cd frontend
+
+1. Notun Settings File Banao (.env.local):
+   - "frontend" folder-e ".env.example" name file-ta COPY kore
+     paste koro ar naam dao: .env.local
+   - Ebar ".env.local" khule check koro:
+
+     PC-te chalale ei 3-te thik-e ache (change lagbe na):
+       API_INTERNAL_URL=http://localhost:4000
+       NEXT_PUBLIC_SITE_URL=http://localhost:3000
+       NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
+
+     Online-e host korle (Example: backend jodi api.tomardomain.com hoy
+     ar frontend jodi app.tomardomain.com hoy):
+       API_INTERNAL_URL=https://api.tomardomain.com
+       NEXT_PUBLIC_SITE_URL=https://app.tomardomain.com
+       NEXT_PUBLIC_SOCKET_URL=https://api.tomardomain.com
+
+2. Package Install Koro:
+     npm install
+
+3. Frontend Start Koro:
+   - PC-te development-er jonno:
+       npm run dev
+   - Online Live Production-er jonno:
+       npm run build
+       npm run start
+
+4. Ebar Browser (Chrome)-e giye khulo:
+     http://localhost:3000
+   Admin Login Dao:
+     Username : admin
+     Password : admin123
+
+====================================================================
+STEP 4: ONLINE LIVE HOSTING CHECKLIST (RENDER / RAILWAY / VERCEL / VPS)
+====================================================================
+Online-e host kora khub shohoj — 3-te alada jaygay rakha jabe:
+
+1) DATABASE HOSTING (Neon / Supabase / Railway Postgres):
+   - PostgreSQL database create koro ar DATABASE_URL copy koro.
+
+2) BACKEND HOSTING (Render / Railway / VPS with Node.js + PM2):
+   - Shudhu "backend" folder-ta upload/deploy koro.
+   - Build Command : npm install && npm run build && npx prisma db push
+   - Start Command : npm run start
+   - Environment Variables-e "backend/.env.example" er shob key bosiye dao
+     (WEB_ORIGIN = tomar live frontend domain, jemon https://app.tomardomain.com).
+   - Live Backend URL pabe, jemon: https://api.tomardomain.com
+   - NOTE (Important): VPS/Docker-e hole "backend/uploads" folder-ta
+     persistent storage/volume-e rakhbe jeno image/PDF file hariye na jay.
+
+3) FRONTEND HOSTING (Vercel / Render / VPS):
+   - Shudhu "frontend" folder-ta upload/deploy koro.
+   - Build Command : npm install && npm run build
+   - Start Command : npm run start
+   - Environment Variables-e boshao:
+       API_INTERNAL_URL = https://api.tomardomain.com
+       NEXT_PUBLIC_SITE_URL = https://app.tomardomain.com
+       NEXT_PUBLIC_SOCKET_URL = https://api.tomardomain.com
+
+4) META WHATSAPP WEBHOOK SETTING (Online Live Hoye Gele):
+   - CRM-e Admin login kore "Meta API & Settings" page-e jao.
+   - Tomar Meta Phone Number ID, WABA ID, Access Token, Verify Token dao.
+   - Meta Developers Dashboard -> WhatsApp -> Configuration -> Webhook-e boshao:
+       Callback URL : https://api.tomardomain.com/api/whatsapp/webhook
+       Verify Token : Settings-e ja diyecho thik tai.
+
+====================================================================
+KONO SOMOSSHA HOLE KI KORBE? (TROUBLESHOOTING)
+====================================================================
+1. "Backend API (port 4000) or PostgreSQL (port 5432) is not running":
+   - Mane hoy Database off ache, noyto Backend chalu nei.
+   - Age Database, tarpor Backend terminal-e "npm run dev" ba "npm run start" chalu ache kina dekho.
+
+2. "npm install" error dile:
+   - Check koro "node -v" (Node 20+ lagbe).
+   - Tarpor abar "npm install" chalao.
+
+3. Live-e chat / notification auto refresh hocche na (Live dot green na hole):
+   - Frontend-er "NEXT_PUBLIC_SOCKET_URL" thik backend domain ache kina check koro.
+   - Backend-er "WEB_ORIGIN" thik frontend domain ache kina check koro (shesh-e "/" thakbe na).
+
+4. Prothom bar login password:
+   - Admin: admin / admin123 (Login kore Profile -> Change Password theke bodle nebe).
+====================================================================

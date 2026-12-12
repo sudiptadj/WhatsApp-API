@@ -1,0 +1,924 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  TEAM_LEADER
+  AGENT
+}
+
+enum LoginIdentifierType {
+  USERNAME
+  EMAIL
+}
+
+enum LogoutReason {
+  ACTIVE
+  MANUAL_LOGOUT
+  AUTO_LOGOUT_IDLE
+  AUTO_LOGOUT_FIXED
+  BROWSER_CLOSED
+  FORCE_LOGOUT
+  SECOND_LOGIN_ATTEMPT
+}
+
+enum GroupMemberRole {
+  TEAM_LEADER
+  AGENT
+}
+
+enum AccountLockStatus {
+  Active
+  Temp_Suspended
+  Perm_Suspended
+}
+
+enum LoginAuditEventType {
+  LOGIN_SUCCESS
+  FAILED_PASSWORD
+  TEMP_SUSPENDED
+  PERM_SUSPENDED
+  ACCOUNT_UNLOCKED
+}
+
+model Account {
+  id                       String   @id @default(uuid())
+  name                     String   @default("MeadowKart")
+  siteUrl                  String   @default("https://app.meadowkart.com")
+  defaultCurrency          String   @default("INR")
+  idleTimeoutMinutes       Int      @default(60)
+  fixedLogoutMinutes       Int?
+  numberMaskingEnabled     Boolean  @default(false)
+  maxActiveChatsEnabled    Boolean  @default(true)
+  maxActiveChatsPerAgent   Int      @default(10)
+  roundRobinTimeoutSeconds Int      @default(120)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  users             User[]
+  sessions          UserSession[]
+  groups            AgentGroup[]
+  auditLogs         AuditLog[]
+  contacts          Contact[]
+  tags              Tag[]
+  customFields      CustomField[]
+  conversations     Conversation[]
+  whatsappConfig    WhatsAppConfig?
+  messageTemplates  MessageTemplate[]
+  broadcasts        Broadcast[]
+  pipelines         Pipeline[]
+  automations       Automation[]
+  flows             Flow[]
+  aiConfig          AiConfig?
+  knowledgeDocs     AiKnowledgeDocument[]
+  aiUsageLogs       AiUsageLog[]
+  apiKeys           ApiKey[]
+  webhookEndpoints  WebhookEndpoint[]
+  notifications     Notification[]
+  quickReplies      QuickReply[]
+  notificationTones NotificationTone[]
+  mediaFiles        MediaFile[]
+  loginAuditLogs    LoginAuditLog[]
+}
+
+model MediaFile {
+  id           String   @id @default(uuid())
+  accountId    String
+  uploadedById String?
+  filename     String
+  storedName   String
+  url          String
+  mimeType     String   @default("application/octet-stream")
+  mediaKind    String   @default("document")
+  size         Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  account    Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  uploadedBy User?   @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([accountId, createdAt])
+  @@index([accountId, mediaKind])
+}
+
+model NotificationTone {
+  id               String   @id @default(uuid())
+  accountId        String
+  name             String
+  fileUrl          String
+  mimeType         String   @default("audio/mpeg")
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+}
+
+model User {
+  id                  String              @id @default(uuid())
+  accountId           String
+  fullName            String
+  identifierType      LoginIdentifierType @default(USERNAME)
+  username            String?             @unique
+  email               String?             @unique
+  passwordHash        String
+  avatarUrl           String?
+  role                UserRole            @default(AGENT)
+  permissions         Json                @default("{}")
+  maxDevices          Int                 @default(1)
+  roundRobinEnabled   Boolean             @default(true)
+  notificationToneKey String              @default("builtin:chime")
+  appearanceMode      String              @default("dark")
+  appearanceTheme     String              @default("meadow")
+  isActive             Boolean             @default(true)
+  pendingAdminApproval Boolean             @default(false)
+  approvedByUserId     String?
+  approvedAt           DateTime?
+  createdByUserId      String?
+  passwordChangedAt    DateTime            @default(now()) @map("password_changed_at")
+  failedAttemptsCount  Int                 @default(0) @map("failed_attempts_count")
+  lockoutTier          Int                 @default(0) @map("lockout_tier")
+  suspendedUntil       DateTime?           @map("suspended_until")
+  accountStatus        AccountLockStatus   @default(Active) @map("account_status")
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  account               Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  sessions              UserSession[]
+  groupMemberships      AgentGroupMember[]
+  assignedConversations Conversation[]       @relation("AssignedAgent")
+  notifications         Notification[]
+  contactNotes          ContactNote[]
+  deals                 Deal[]
+  auditLogs             AuditLog[]           @relation("ActorAuditLogs")
+  mediaFiles            MediaFile[]
+  quickReplies          QuickReply[]
+  createdTemplates      MessageTemplate[]
+  passwordHistories     PasswordHistory[]
+  loginAuditLogs        LoginAuditLog[]
+
+  @@index([accountId, role])
+}
+
+model PasswordHistory {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_histories")
+}
+
+model LoginAuditLog {
+  id          String              @id @default(uuid())
+  accountId   String              @map("account_id")
+  userId      String              @map("user_id")
+  timestamp   DateTime            @default(now())
+  ipAddress   String              @default("unknown") @map("ip_address")
+  deviceInfo  String              @default("Unknown") @map("device_info")
+  eventType   LoginAuditEventType @map("event_type")
+  actorUserId String?             @map("actor_user_id")
+  details     String?
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, timestamp])
+  @@index([userId, timestamp])
+  @@index([userId, eventType])
+  @@map("login_audit_logs")
+}
+
+model UserSession {
+  id                 String       @id @default(uuid())
+  userId             String
+  accountId          String
+  refreshTokenHash   String?
+  deviceType         String       @default("Desktop")
+  browser            String       @default("Unknown")
+  os                 String       @default("Unknown")
+  ipAddress          String       @default("unknown")
+  userAgent          String       @default("")
+  loginAt            DateTime     @default(now())
+  lastActivityAt     DateTime     @default(now())
+  fixedLogoutAt      DateTime?
+  logoutAt           DateTime?
+  logoutReason       LogoutReason @default(ACTIVE)
+  evictedBySessionId String?
+  isActive           Boolean      @default(true)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, isActive])
+  @@index([userId, isActive])
+  @@index([userId, loginAt])
+}
+
+model AgentGroup {
+  id          String   @id @default(uuid())
+  accountId   String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  account Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  members AgentGroupMember[]
+
+  @@unique([accountId, name])
+}
+
+model AgentGroupMember {
+  id          String          @id @default(uuid())
+  groupId     String
+  userId      String
+  roleInGroup GroupMemberRole @default(AGENT)
+  createdAt   DateTime        @default(now())
+
+  group AgentGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  accountId     String
+  actorUserId   String?
+  actorUsername String   @default("system")
+  actorRole     String   @default("SYSTEM")
+  action        String
+  category      String
+  targetType    String?
+  targetId      String?
+  previousValue Json?
+  newValue      Json?
+  metadata      Json?
+  ipAddress     String?
+  browser       String?
+  os            String?
+  deviceType    String?
+  sessionId     String?
+  createdAt     DateTime @default(now())
+
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  actorUser User?   @relation("ActorAuditLogs", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, createdAt])
+  @@index([accountId, actorUserId])
+  @@index([accountId, category])
+}
+
+model Contact {
+  id              String   @id @default(uuid())
+  accountId       String
+  phone           String   @default("")
+  phoneNormalized String   @default("")
+  waUserId        String?
+  waParentUserId  String?
+  waUsername      String?
+  name            String?
+  email           String?
+  company         String?
+  avatarUrl       String?
+  source          String   @default("organic")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  account             Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tags                ContactTag[]
+  customValues        ContactCustomValue[]
+  notes               ContactNote[]
+  conversations       Conversation[]
+  deals               Deal[]
+  broadcastRecipients BroadcastRecipient[]
+  automationLogs      AutomationLog[]
+  flowRuns            FlowRun[]
+
+  @@unique([accountId, phoneNormalized])
+  @@unique([accountId, waUserId])
+  @@index([accountId])
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  accountId String
+  name      String
+  color     String   @default("#006B2B")
+  createdAt DateTime @default(now())
+
+  account  Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contacts ContactTag[]
+
+  @@unique([accountId, name])
+}
+
+model ContactTag {
+  id        String   @id @default(uuid())
+  contactId String
+  tagId     String
+  createdAt DateTime @default(now())
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, tagId])
+}
+
+model CustomField {
+  id           String   @id @default(uuid())
+  accountId    String
+  fieldName    String
+  fieldType    String   @default("text")
+  fieldOptions Json?
+  createdAt    DateTime @default(now())
+
+  account Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  values  ContactCustomValue[]
+}
+
+model ContactCustomValue {
+  id            String   @id @default(uuid())
+  contactId     String
+  customFieldId String
+  value         String?
+  createdAt     DateTime @default(now())
+
+  contact     Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  customField CustomField @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, customFieldId])
+}
+
+model ContactNote {
+  id        String   @id @default(uuid())
+  contactId String
+  userId    String?
+  noteText  String
+  createdAt DateTime @default(now())
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([contactId, createdAt])
+}
+
+model Conversation {
+  id                        String    @id @default(uuid())
+  accountId                 String
+  contactId                 String?
+  customerPhone             String    @default("")
+  customerPhoneNormalized   String    @default("")
+  customerWaUserId          String?
+  customerName              String?
+  inboxChannel              String    @default("primary")
+  lastBroadcastId           String?
+  lastBroadcastName         String?
+  lastBroadcastAt           DateTime?
+  promotedFromBroadcastAt   DateTime?
+  status                    String    @default("open")
+  assignedAgentId           String?
+  lastMessageText           String?
+  lastMessageAt             DateTime?
+  unreadCount               Int       @default(0)
+  lastInboundAt             DateTime?
+  lastReplyAt               DateTime?
+  lastCustomerMessageAt     DateTime?
+  windowExpiresAt           DateTime?
+  freeEntryPendingReferralAt DateTime?
+  freeEntryExpiresAt        DateTime?
+  referralSourceType        String?
+  referralSourceId          String?
+  referralHeadline          String?
+  referralBody              String?
+  referralSourceUrl         String?
+  closedAt                  DateTime?
+  closedById                String?
+  closedByName              String?
+  chatStartedAt             DateTime?
+  chatStartedById           String?
+  chatStartedByName         String?
+  roundRobinActive          Boolean   @default(false)
+  roundRobinRotateAt        DateTime?
+  roundRobinCycleCount      Int       @default(0)
+  roundRobinAttemptedIds    Json      @default("[]")
+  needsAttention            Boolean   @default(false)
+  aiAutoreplyDisabled       Boolean   @default(false)
+  aiReplyCount              Int       @default(0)
+  aiHandoffSummary          String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  account          Account                       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  contact          Contact?                      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  assignedAgent    User?                         @relation("AssignedAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  messages         Message[]
+  reactions        MessageReaction[]
+  assignmentEvents ConversationAssignmentEvent[]
+  deals            Deal[]
+
+  @@unique([accountId, contactId])
+  @@index([accountId, customerPhoneNormalized])
+  @@index([accountId, inboxChannel, status])
+  @@index([accountId, assignedAgentId, status])
+  @@index([roundRobinActive, roundRobinRotateAt])
+}
+
+model ConversationAssignmentEvent {
+  id             String   @id @default(uuid())
+  conversationId String
+  accountId      String
+  eventType      String
+  fromUserId     String?
+  fromUserName   String?
+  toUserId       String?
+  toUserName     String?
+  actorUserId    String?
+  actorName      String?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model Message {
+  id                 String   @id @default(uuid())
+  conversationId     String
+  senderType         String
+  senderId           String?
+  senderDisplayName  String?
+  contentType        String   @default("text")
+  contentText        String?
+  mediaUrl           String?
+  mediaType          String?
+  templateName       String?
+  messageId          String?  @unique
+  status             String   @default("sent")
+  replyToMessageId   String?
+  interactiveReplyId String?
+  interactivePayload Json?
+  aiGenerated        Boolean  @default(false)
+  broadcastId        String?
+  broadcastName      String?
+  errorCode          Int?
+  errorTitle         String?
+  errorDetails       String?
+  createdAt          DateTime @default(now())
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  reactions    MessageReaction[]
+
+  @@index([conversationId, createdAt])
+  @@index([conversationId, senderType, status])
+}
+
+model MessageReaction {
+  id             String   @id @default(uuid())
+  messageId      String
+  conversationId String
+  actorType      String
+  actorId        String?
+  emoji          String
+  createdAt      DateTime @default(now())
+
+  message      Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model PendingMessageStatus {
+  id            String   @id @default(uuid())
+  metaMessageId String   @unique
+  status        String
+  errorCode     Int?
+  errorTitle    String?
+  errorDetails  String?
+  createdAt     DateTime @default(now())
+}
+
+model QuickReply {
+  id                 String   @id @default(uuid())
+  accountId          String
+  userId             String?
+  title              String
+  shortcut           String?
+  category           String   @default("general")
+  kind               String   @default("text")
+  contentText        String?
+  mediaUrl           String?
+  mediaType          String?
+  filename           String?
+  interactivePayload Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, createdAt])
+}
+
+model WhatsAppConfig {
+  id                     String    @id @default(uuid())
+  accountId              String    @unique
+  metaAppId              String?
+  metaAppSecretEncrypted String?
+  metaConfigId           String?
+  phoneNumberId          String?   @unique
+  wabaId                 String?
+  displayPhoneNumber     String?
+  verifiedName           String?
+  accessToken            String    @default("")
+  verifyToken            String?
+  status                 String    @default("disconnected")
+  connectedAt            DateTime?
+  registeredAt           DateTime?
+  subscribedAppsAt       DateTime?
+  lastRegistrationError  String?
+  mirrorInboundMedia     Boolean   @default(true)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model MessageTemplate {
+  id              String    @id @default(uuid())
+  accountId       String
+  createdByUserId String?
+  name            String
+  category        String    @default("Marketing")
+  language        String    @default("en_US")
+  headerType      String?
+  headerContent   String?
+  headerHandle    String?
+  headerMediaUrl  String?
+  bodyText        String
+  footerText      String?
+  buttons         Json?
+  sampleValues    Json?
+  status          String    @default("DRAFT")
+  metaTemplateId  String?
+  rejectionReason String?
+  qualityScore    String?
+  submissionError String?
+  lastSubmittedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, name, language])
+}
+
+model Pipeline {
+  id        String   @id @default(uuid())
+  accountId String
+  name      String
+  createdAt DateTime @default(now())
+
+  account Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  stages  PipelineStage[]
+  deals   Deal[]
+}
+
+model PipelineStage {
+  id         String   @id @default(uuid())
+  pipelineId String
+  name       String
+  position   Int      @default(0)
+  color      String   @default("#006B2B")
+  createdAt  DateTime @default(now())
+
+  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  deals    Deal[]
+}
+
+model Deal {
+  id                 String    @id @default(uuid())
+  accountId          String
+  pipelineId         String
+  stageId            String
+  contactId          String?
+  conversationId     String?
+  assignedTo         String?
+  title              String
+  value              Float     @default(0)
+  currency           String    @default("INR")
+  notes              String?
+  expectedCloseDate  DateTime?
+  status             String    @default("open")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  pipeline     Pipeline      @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  stage        PipelineStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  contact      Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  assignee     User?         @relation(fields: [assignedTo], references: [id], onDelete: SetNull)
+
+  @@index([accountId])
+  @@index([accountId, status])
+  @@index([pipelineId, stageId])
+}
+
+model Broadcast {
+  id                 String    @id @default(uuid())
+  accountId          String
+  userId             String?
+  name               String
+  templateName       String
+  templateLanguage   String    @default("en_US")
+  templateVariables  Json?
+  audienceFilter     Json?
+  scheduledAt        DateTime?
+  status             String    @default("draft")
+  totalRecipients    Int       @default(0)
+  sentCount          Int       @default(0)
+  deliveredCount     Int       @default(0)
+  readCount          Int       @default(0)
+  repliedCount       Int       @default(0)
+  failedCount        Int       @default(0)
+  deliveryLockedAt   DateTime?
+  deliveryLeaseUntil DateTime?
+  createdAt          DateTime  @default(now())
+
+  account    Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  recipients BroadcastRecipient[]
+
+  @@index([accountId, createdAt])
+}
+
+model BroadcastRecipient {
+  id                String    @id @default(uuid())
+  broadcastId       String
+  contactId         String?
+  status            String    @default("pending")
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  repliedAt         DateTime?
+  errorMessage      String?
+  whatsappMessageId String?   @unique
+  templateParams    Json?
+  createdAt         DateTime  @default(now())
+
+  broadcast Broadcast @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  contact   Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([broadcastId, status])
+}
+
+model Automation {
+  id             String    @id @default(uuid())
+  accountId      String
+  userId         String?
+  name           String
+  description    String?
+  triggerType    String
+  triggerConfig  Json      @default("{}")
+  isActive       Boolean   @default(false)
+  executionCount Int       @default(0)
+  lastExecutedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  account           Account                      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  steps             AutomationStep[]
+  logs              AutomationLog[]
+  pendingExecutions AutomationPendingExecution[]
+}
+
+model AutomationStep {
+  id           String   @id @default(uuid())
+  automationId String
+  parentStepId String?
+  branch       String?
+  stepType     String
+  stepConfig   Json     @default("{}")
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  automation Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+}
+
+model AutomationLog {
+  id            String   @id @default(uuid())
+  automationId  String
+  userId        String?
+  contactId     String?
+  triggerEvent  String
+  stepsExecuted Json     @default("[]")
+  status        String   @default("success")
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+
+  automation Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  contact    Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([automationId, createdAt])
+}
+
+model AutomationPendingExecution {
+  id             String   @id @default(uuid())
+  automationId   String
+  accountId      String
+  contactId      String?
+  conversationId String?
+  nextStepId     String
+  context        Json     @default("{}")
+  waitingReply   Boolean  @default(false)
+  runAt          DateTime
+  createdAt      DateTime @default(now())
+
+  automation Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+
+  @@index([runAt, waitingReply])
+}
+
+model Flow {
+  id            String   @id @default(uuid())
+  accountId     String
+  name          String
+  description   String?
+  triggerType   String   @default("keyword")
+  triggerConfig Json     @default("{}")
+  isActive      Boolean  @default(false)
+  runCount      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  account Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  nodes   FlowNode[]
+  runs    FlowRun[]
+}
+
+model FlowNode {
+  id        String   @id @default(uuid())
+  flowId    String
+  nodeKey   String
+  nodeType  String
+  label     String?
+  config    Json     @default("{}")
+  positionX Float    @default(0)
+  positionY Float    @default(0)
+  createdAt DateTime @default(now())
+
+  flow Flow @relation(fields: [flowId], references: [id], onDelete: Cascade)
+
+  @@unique([flowId, nodeKey])
+}
+
+model FlowRun {
+  id             String    @id @default(uuid())
+  flowId         String
+  accountId      String
+  contactId      String?
+  conversationId String?
+  currentNodeKey String
+  status         String    @default("active")
+  vars           Json      @default("{}")
+  lastMetaMsgId  String?
+  timeoutAt      DateTime?
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+
+  flow    Flow           @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  contact Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  events  FlowRunEvent[]
+
+  @@index([status, timeoutAt])
+  @@index([flowId, startedAt])
+}
+
+model FlowRunEvent {
+  id        String   @id @default(uuid())
+  flowRunId String
+  nodeKey   String
+  nodeType  String
+  eventType String
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  flowRun FlowRun @relation(fields: [flowRunId], references: [id], onDelete: Cascade)
+}
+
+model AiConfig {
+  id                          String   @id @default(uuid())
+  accountId                   String   @unique
+  provider                    String   @default("openai")
+  model                       String   @default("gpt-4o-mini")
+  baseUrl                     String?
+  apiKeyEncrypted             String
+  embeddingsApiKeyEncrypted   String?
+  systemPrompt                String?
+  isActive                    Boolean  @default(false)
+  autoReplyEnabled            Boolean  @default(false)
+  autoReplyMaxPerConversation Int      @default(3)
+  handoffAgentId              String?
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model AiKnowledgeDocument {
+  id        String   @id @default(uuid())
+  accountId String
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  account Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  chunks  AiKnowledgeChunk[]
+}
+
+model AiKnowledgeChunk {
+  id         String   @id @default(uuid())
+  documentId String
+  accountId  String
+  content    String
+  embedding  Json?
+  createdAt  DateTime @default(now())
+
+  document AiKnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model AiUsageLog {
+  id               String   @id @default(uuid())
+  accountId        String
+  conversationId   String?
+  provider         String
+  model            String
+  mode             String
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  totalTokens      Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+}
+
+model ApiKey {
+  id         String    @id @default(uuid())
+  accountId  String
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  scopes     Json      @default("[]")
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model WebhookEndpoint {
+  id        String   @id @default(uuid())
+  accountId String
+  url       String
+  secret    String
+  events    Json     @default("[]")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, isActive])
+}
+
+model Notification {
+  id             String    @id @default(uuid())
+  accountId      String
+  userId         String
+  type           String
+  conversationId String?
+  contactId      String?
+  actorUserId    String?
+  title          String
+  body           String?
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([accountId, userId, createdAt])
+}
